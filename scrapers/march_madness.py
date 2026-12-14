@@ -4,13 +4,9 @@ import time
 import requests
 import pandas as pd
 
-USER_AGENT = "Mozilla/5.0 (compatible; ESILV-Lab-Advanced/1.0; educational use)"
-YEARS = ["2025", "2026"]
 
-def get_march_madness_teams() -> pd.DataFrame:
+def get_march_madness_teams(session: requests.Session, years: list[int]) -> pd.DataFrame:
     """Extracts one row per matchup with team1, team2, team1score, and team2score."""
-    session = requests.Session()
-    session.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"})
 
     rows = []
     try:
@@ -55,9 +51,4 @@ def get_march_madness_teams() -> pd.DataFrame:
     finally:
         session.close()
 
-    df = pd.DataFrame(rows)
-    print(df.to_string(index=False))
-    return df
-
-
-get_march_madness_teams()
+    return pd.DataFrame(rows)

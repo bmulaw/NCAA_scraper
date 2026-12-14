@@ -1,4 +1,5 @@
 .env
 .venv/
 *.html
-__pycache__
+__pycache__/
+output/

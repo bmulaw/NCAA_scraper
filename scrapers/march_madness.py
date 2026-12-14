@@ -8,7 +8,7 @@ import pandas as pd
 log = logging.getLogger("march_madness_project")
 
 
-def get_march_madness_matches(session: requests.Session, years: list[int]) -> pd.DataFrame:
+def scrape_march_madness_matches(session: requests.Session, years: list[int]) -> pd.DataFrame:
     """Extracts one row per matchup with team1, team2, team1score, and team2score."""
 
     rows = []

@@ -25,7 +25,8 @@ def parse_table_pair(name_table, stats_table) -> pd.DataFrame:
         })
 
     stat_rows = []
-    for row in stats_table.select("tbody tr"):
+    # -1 since the last row is the totals row (not players)
+    for row in stats_table.select("tbody tr")[:-1]:
         cells = [td.get_text(strip=True) for td in row.select("td")]
         stat_rows.append(cells)
     
@@ -35,7 +36,7 @@ def parse_table_pair(name_table, stats_table) -> pd.DataFrame:
     return df
 
 
-def get_players_stats(team_ids: list[int], year: int, session: requests.Session):
+def scrape_players_stats(team_ids: list[int], year: int, session: requests.Session):
     """Scrapes player game averages and season totals for the given team IDs and season year."""
     all_game_avgs = []
     all_season_totals = []

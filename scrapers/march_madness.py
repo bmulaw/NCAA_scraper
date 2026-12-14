@@ -5,7 +5,7 @@ import requests
 import pandas as pd
 
 
-def get_march_madness_teams(session: requests.Session, years: list[int]) -> pd.DataFrame:
+def get_march_madness_matches(session: requests.Session, years: list[int]) -> pd.DataFrame:
     """Extracts one row per matchup with team1, team2, team1score, and team2score."""
 
     rows = []

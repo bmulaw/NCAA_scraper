@@ -1,0 +1,30 @@
+services:
+  mongo:
+    image: mongo:9.0
+    container_name: march_madness_mongo
+    profiles: ["local-db"]
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  scraper:
+    build: .
+    container_name: march_madness_scraper
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/}
+      DB_NAME: ${DB_NAME:-march_madness}
+      TZ: Europe/Paris
+    volumes:
+      - ./output:/app/output
+
+volumes:
+  mongo_data:

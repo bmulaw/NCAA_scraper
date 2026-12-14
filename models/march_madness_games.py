@@ -1,8 +1,9 @@
-
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 class MarchMadnessGames(BaseModel):
     """What a GOOD brackets row is. Invalid rows are not saved."""
+    model_config = ConfigDict(coerce_numbers_to_str=True)
+
     Year: int = Field(ge=2000, le=2100)
     Game_ID: str = Field(min_length=1)
     team1_id: str = Field(min_length=1)

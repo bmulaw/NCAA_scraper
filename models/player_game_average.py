@@ -1,7 +1,9 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 class PlayerGameAverage(BaseModel):
     """What a GOOD game_avg_df row is. Invalid rows are not saved."""
+    model_config = ConfigDict(coerce_numbers_to_str=True)
+
     Year: int = Field(ge=2000, le=2100)
     Team_ID: str = Field(min_length=1)
     Player_ID: str = Field(min_length=1)

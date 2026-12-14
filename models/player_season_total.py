@@ -1,7 +1,9 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 class PlayerSeasonTotal(BaseModel):
     """What a GOOD season_totals row is."""
+    model_config = ConfigDict(coerce_numbers_to_str=True)
+
     Year: int = Field(ge=2000, le=2100)
     Team_ID: str = Field(min_length=1)
     Player_ID: str = Field(min_length=1)

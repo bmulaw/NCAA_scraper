@@ -1,7 +1,9 @@
+import logging
 import os
 import pandas as pd
 from dotenv import load_dotenv
 from pymongo import MongoClient, UpdateOne
+from pymongo.errors import BulkWriteError, PyMongoError
 from pydantic import BaseModel, ValidationError
 
 load_dotenv()
@@ -10,8 +12,10 @@ MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
 DB_NAME = os.getenv("DB_NAME", "march_madness")
 _db = None
 
+log = logging.getLogger("march_madness_project")
 
-def check(df: pd.DataFrame, model_cls: type[BaseModel], key_fields: list[str]):
+
+def check(df: pd.DataFrame, model_class: type[BaseModel], key_fields: list[str]):
     """DataFrame -> (good models, bad rows). Deduplicates on key_fields."""
     good, bad, seen = [], [], set()
     records = df.where(pd.notnull(df), None).to_dict(orient="records")
@@ -23,8 +27,14 @@ def check(df: pd.DataFrame, model_cls: type[BaseModel], key_fields: list[str]):
         seen.add(key)
         clean_row = {k: v for k, v in row.items() if v is not None}
         try:
-            good.append(model_cls(**clean_row))
-        except ValidationError:
+            good.append(model_class(**clean_row))
+        except ValidationError as e:
+            log.warning(
+                "[%s] Validation error: %s | Row: %s",
+                model_class.__name__,
+                e.errors()[0]["msg"],
+                clean_row,
+            )
             bad.append(row)
     return good, bad
 
@@ -33,9 +43,14 @@ def open_database():
     """Connect to MongoDB and return the cached database. Raises an error at once if MongoDB is not running."""
     global _db
     if _db is None:
-        client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
-        client.admin.command("ping")
-        _db = client[DB_NAME]
+        try:
+            client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
+            client.admin.command("ping")
+            _db = client[DB_NAME]
+            log.info("Connected to MongoDB database '%s'", DB_NAME)
+        except PyMongoError as e:
+            log.error("Failed to connect to MongoDB (%s): %s", DB_NAME, e)
+            raise
     return _db
 
 
@@ -53,7 +68,7 @@ def save(
 
     if not good:
         counts = {"new": 0, "updated": 0, "total": 0}
-        print(f"[{collection_name}] No valid rows to save. Rejected: {len(bad)}")
+        log.warning("[%s] No valid rows to save. Rejected: %d", collection_name, len(bad))
         return counts, bad
 
     operations = []
@@ -68,14 +83,25 @@ def save(
             )
         )
 
-    result = db[collection_name].bulk_write(operations, ordered=False)
-    counts = {
-        "new": result.upserted_count,
-        "updated": result.modified_count,
-        "total": len(good),
-    }
-    print(
-        f"[{collection_name}] Upserted (new): {counts['new']}, "
-        f"Modified: {counts['updated']}, Valid: {counts['total']}, Rejected: {len(bad)}"
-    )
-    return counts, bad
+    try:
+        result = db[collection_name].bulk_write(operations, ordered=False)
+        counts = {
+            "new": result.upserted_count,
+            "updated": result.modified_count,
+            "total": len(good),
+        }
+        log.info(
+            "[%s] Upserted (new): %d, Modified: %d, Valid: %d, Rejected: %d",
+            collection_name,
+            counts["new"],
+            counts["updated"],
+            counts["total"],
+            len(bad),
+        )
+        return counts, bad
+    except BulkWriteError as e:
+        log.error("[%s] Bulk write error: %s", collection_name, e.details.get("writeErrors", e))
+        raise
+    except PyMongoError as e:
+        log.error("[%s] MongoDB error during save: %s", collection_name, e)
+        raise

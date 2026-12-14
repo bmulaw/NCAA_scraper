@@ -1,8 +1,11 @@
 import re
 import json
+import logging
 import time
 import requests
 import pandas as pd
+
+log = logging.getLogger("march_madness_project")
 
 
 def get_march_madness_matches(session: requests.Session, years: list[int]) -> pd.DataFrame:
@@ -11,16 +14,34 @@ def get_march_madness_matches(session: requests.Session, years: list[int]) -> pd
     rows = []
     try:
         for year in years:
+            log.info("=== Scraping March Madness Games for %s ===", year)
             url = f"https://www.espn.com/mens-college-basketball/bracket/_/season/{year}"
-            response = session.get(url, timeout=15)
-            response.raise_for_status()
+
+            try:
+                response = session.get(url, timeout=15)
+                if response.status_code == 429:
+                    log.error("429 Rate limited on bracket for %s — skipping", year)
+                    time.sleep(1.5)
+                    continue
+                response.raise_for_status()
+            except requests.RequestException as e:
+                log.error("Failed to fetch bracket for %s: %s", year, e)
+                time.sleep(1.5)
+                continue
 
             match = re.search(r"window\['__espnfitt__'\]\s*=\s*(\{.*?\});\s*</script>", response.text, re.DOTALL)
             if not match:
+                log.warning("Could not find __espnfitt__ JSON in bracket page for %s — skipping", year)
+                time.sleep(1.5)
                 continue
 
-            data = json.loads(match.group(1))
-            matchups = data["page"]["content"]["bracket"]["matchups"]
+            try:
+                data = json.loads(match.group(1))
+                matchups = data["page"]["content"]["bracket"]["matchups"]
+            except (json.JSONDecodeError, KeyError, TypeError) as e:
+                log.error("Failed to parse bracket JSON for %s: %s", year, e)
+                time.sleep(1.5)
+                continue
 
             for game_idx, matchup in enumerate(matchups, start=1):
                 c1 = matchup.get("competitorOne") or {}

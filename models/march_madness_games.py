@@ -12,5 +12,5 @@ class MarchMadnessGames(BaseModel):
     team2: str = Field(min_length=1)
     team1_seed: int = Field(ge=1, le=16)
     team2_seed: int = Field(ge=1, le=16)
-    team1score: int | None = Field(default=None, ge=0)
-    team2score: int | None = Field(default=None, ge=0)
+    team1_score: int | None = Field(default=None, ge=0)
+    team2_score: int | None = Field(default=None, ge=0)

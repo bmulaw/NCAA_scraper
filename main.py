@@ -1,3 +1,4 @@
+import sys
 import requests
 import pandas as pd
 from db import save
@@ -40,12 +41,10 @@ def get_unique_team_ids(bracket_df: pd.DataFrame) -> pd.DataFrame:
     return pd.concat([t1, t2], ignore_index=True).drop_duplicates().reset_index(drop=True)
 
 
-def run_pipeline() -> None:
+def run(years) -> None:
     """Scrapes March Madness games and player stats for YEARS and stores them in MongoDB."""
-    # I need to remove 2020 from YEARS because there was no March Madness (COVID-19)
-    years = sorted({y for y in YEARS if isinstance(y, int) and 2000 <= y <= 2026 and y != 2020})
-    if len(years) != len(YEARS):
-        log.warning("Filtered invalid/canceled years; running for: %s", years)
+    # I need to remove 2020 from years because there was no March Madness (COVID-19)
+    years = sorted({y for y in years if isinstance(y, int) and 2000 <= y <= 2026 and y != 2020})
     if not years:
         log.error("No valid years in range 2000-2026 (excluding 2020)")
         return
@@ -97,4 +96,6 @@ def run_pipeline() -> None:
 
 
 if __name__ == "__main__":
-    run_pipeline()
+    if len(sys.argv) > 1:
+        years = [int(arg) for arg in sys.argv[1:]] 
+        run(years)

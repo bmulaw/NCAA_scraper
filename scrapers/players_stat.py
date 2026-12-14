@@ -45,11 +45,10 @@ def parse_table_pair(name_table, stats_table) -> pd.DataFrame:
 
     return df
 
-def get_players_stats():
+def get_players_stats(team_ids, year):
     try:
-        team_ids = [41, 130, 150]  # e.g., UConn (41), Michigan (130), Duke (150)
         for team_id in team_ids:
-            url = f"https://www.espn.com/mens-college-basketball/team/stats/_/id/{team_id}"
+            url = f"https://www.espn.com/mens-college-basketball/team/stats/_/id/{team_id}/season/{year}"
             response = session.get(url, timeout=15)
             response.raise_for_status()
 
@@ -69,5 +68,7 @@ def get_players_stats():
             time.sleep(1.5)  # Polite delay between requests
     finally:
         session.close()
+
+    return game_avg_df, season_totals_df
 
 get_players_stats()

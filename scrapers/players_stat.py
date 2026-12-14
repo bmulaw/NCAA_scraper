@@ -4,13 +4,6 @@ import pandas as pd
 from bs4 import BeautifulSoup
 
 
-def get_unique_team_ids(bracket_df: pd.DataFrame) -> pd.DataFrame:
-    """Extracts unique (Year, Team_ID) pairs from team1_id and team2_id."""
-    t1 = bracket_df[["Year", "team1_id"]].rename(columns={"team1_id": "Team_ID"})
-    t2 = bracket_df[["Year", "team2_id"]].rename(columns={"team2_id": "Team_ID"})
-    return pd.concat([t1, t2], ignore_index=True).drop_duplicates().reset_index(drop=True)
-
-
 def parse_table_pair(name_table, stats_table) -> pd.DataFrame:
     """Combines an ESPN player-name table and its paired numeric stats table into a DataFrame."""
     headers = [th.get_text(strip=True) for th in stats_table.select("thead th")]

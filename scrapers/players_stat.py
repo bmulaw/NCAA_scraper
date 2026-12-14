@@ -10,34 +10,25 @@ def parse_table_pair(name_table, stats_table) -> pd.DataFrame:
     
     players = []
     for row in name_table.select("tbody tr"):
-        link = row.find("a", class_="AnchorLink")
+        player = row.find("a", class_="AnchorLink")
         pos_span = row.find("span", class_="font10")
+        if not player: continue
 
-        if link:
-            players.append({
-                "Name": link.get_text(strip=True),
-                "Pos": pos_span.get_text(strip=True) if pos_span else None,
-                "Player_ID": link["data-player-uid"].split(":")[-1],
-                "URL": link["href"],
-            })
-        else:
-            players.append({
-                "Name": row.get_text(strip=True),
-                "Pos": None,
-                "Player_ID": None,
-                "URL": None,
-            })
+        players.append({
+            "Name": player.get_text(strip=True),
+            "Pos": pos_span.get_text(strip=True) if pos_span else None,
+            "Player_ID": player["data-player-uid"].split(":")[-1],
+            "URL": player["href"],
+        })
 
     stat_rows = []
     for row in stats_table.select("tbody tr"):
-        cells = []
-        for td in row.select("td"):
-            cells.append(td.get_text(strip=True))
+        cells = [td.get_text(strip=True) for td in row.select("td")]
         stat_rows.append(cells)
+    
     df = pd.concat([pd.DataFrame(players), pd.DataFrame(stat_rows, columns=headers)], axis=1)
-
     for col in headers:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
+        df[col] = pd.to_numeric(df[col])
 
     return df
 
@@ -48,6 +39,8 @@ def get_players_stats(team_ids: list[int], year: int, session: requests.Session)
     all_season_totals = []
 
     try:
+        print(f"\n=== Scraping Players Stats for {year} ===")
+        count = 0
         for team_id in team_ids:
             url = f"https://www.espn.com/mens-college-basketball/team/stats/_/id/{team_id}/season/{year}"
             response = session.get(url, timeout=15)
@@ -67,7 +60,9 @@ def get_players_stats(team_ids: list[int], year: int, session: requests.Session)
 
             all_game_avgs.append(game_avg_df)
             all_season_totals.append(season_totals_df)
-
+            count += 1
+            if count % 10 == 0:
+                print(f"=== Scraped Players Stats for {count} teams for {year} ===")
             time.sleep(1.5)
     finally:
         session.close()

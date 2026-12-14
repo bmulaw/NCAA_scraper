@@ -25,7 +25,7 @@ def check(df: pd.DataFrame, model_class: type[BaseModel], key_fields: list[str])
         if key in seen:
             continue
         seen.add(key)
-        clean_row = {k: v for k, v in row.items() if v is not None}
+        clean_row = {k: v for k, v in row.items() if pd.notna(v)}
         try:
             good.append(model_class(**clean_row))
         except ValidationError as e:

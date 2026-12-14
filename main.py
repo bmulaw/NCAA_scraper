@@ -8,7 +8,7 @@ import logging
 from pathlib import Path
 
 
-YEARS = list(range(2019, 2020))
+YEARS = list(range(2018, 2019))
 USER_AGENT = "Mozilla/5.0 (compatible; ESILV-Lab-Advanced/1.0; educational use)"
 OUTPUT = Path(__file__).parent / "output"
 OUTPUT.mkdir(exist_ok=True)
@@ -43,13 +43,14 @@ def get_unique_team_ids(bracket_df: pd.DataFrame) -> pd.DataFrame:
 def run_pipeline() -> None:
     """Scrapes March Madness games and player stats for YEARS and stores them in MongoDB."""
     # I need to remove 2020 from YEARS because there was no March Madness (COVID-19)
-    years = [y for y in YEARS if y != 2020]
+    years = sorted({y for y in YEARS if isinstance(y, int) and 2000 <= y <= 2026 and y != 2020})
+    if len(years) != len(YEARS):
+        log.warning("Filtered invalid/canceled years; running for: %s", years)
     if not years:
-        log.error("Please input a valid number of year(s)")
+        log.error("No valid years in range 2000-2026 (excluding 2020)")
         return
 
     years_str = ", ".join(str(y) for y in years)
-    log.info("=== Getting March Madness Games for %s ===", years_str)
     bracket_df = scrape_march_madness_matches(session=create_session(), years=years)
     save(
         bracket_df, 

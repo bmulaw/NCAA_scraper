@@ -3,13 +3,16 @@ import requests
 import pandas as pd
 from bs4 import BeautifulSoup
 
-ESPN_URL = "https://www.espn.com/mens-college-basketball/team/stats/_/id/41"
-USER_AGENT = "Mozilla/5.0 (compatible; ESILV-Lab-Advanced/1.0; educational use)"
 
-session = requests.Session()
-session.headers.update({"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"})
+def get_unique_team_ids(bracket_df: pd.DataFrame) -> pd.DataFrame:
+    """Extracts unique (Year, Team_ID) pairs from team1_id and team2_id."""
+    t1 = bracket_df[["Year", "team1_id"]].rename(columns={"team1_id": "Team_ID"})
+    t2 = bracket_df[["Year", "team2_id"]].rename(columns={"team2_id": "Team_ID"})
+    return pd.concat([t1, t2], ignore_index=True).drop_duplicates().reset_index(drop=True)
+
 
 def parse_table_pair(name_table, stats_table) -> pd.DataFrame:
+    """Combines an ESPN player-name table and its paired numeric stats table into a DataFrame."""
     headers = [th.get_text(strip=True) for th in stats_table.select("thead th")]
     
     players = []
@@ -45,7 +48,12 @@ def parse_table_pair(name_table, stats_table) -> pd.DataFrame:
 
     return df
 
-def get_players_stats(team_ids, year):
+
+def get_players_stats(team_ids, year, session: requests.Session):
+    """Scrapes player game averages and season totals for the given team IDs and season year."""
+    all_game_avgs = []
+    all_season_totals = []
+
     try:
         for team_id in team_ids:
             url = f"https://www.espn.com/mens-college-basketball/team/stats/_/id/{team_id}/season/{year}"
@@ -58,6 +66,15 @@ def get_players_stats(team_ids, year):
             game_avg_df = parse_table_pair(tables[0], tables[1])
             season_totals_df = parse_table_pair(tables[2], tables[3])
 
+            game_avg_df.insert(0, "Year", year)
+            game_avg_df.insert(1, "Team_ID", team_id)
+
+            season_totals_df.insert(0, "Year", year)
+            season_totals_df.insert(1, "Team_ID", team_id)
+
+            all_game_avgs.append(game_avg_df)
+            all_season_totals.append(season_totals_df)
+
             print(f"\n=== {soup.title.get_text(strip=True)} ===")
             print("--- Game Averages ---")
             print(game_avg_df.to_string(index=False))
@@ -69,6 +86,4 @@ def get_players_stats(team_ids, year):
     finally:
         session.close()
 
-    return game_avg_df, season_totals_df
-
-get_players_stats()
+    return pd.concat(all_game_avgs, ignore_index=True), pd.concat(all_season_totals, ignore_index=True)

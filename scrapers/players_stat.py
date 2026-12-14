@@ -10,29 +10,32 @@ log = logging.getLogger("march_madness_project")
 def parse_table_pair(name_table, stats_table) -> pd.DataFrame:
     """Combines an ESPN player-name table and its paired numeric stats table into a DataFrame."""
     headers = [th.get_text(strip=True) for th in stats_table.select("thead th")]
-    
-    players = []
-    for row in name_table.select("tbody tr"):
-        player = row.find("a", class_="AnchorLink")
-        pos_span = row.find("span", class_="font10")
-        if not player: continue
+    name_rows = name_table.select("tbody tr")
+    stat_rows = stats_table.select("tbody tr")
 
+    players = []
+    player_stats = []
+    for i in range(len(name_rows)):
+        player = name_rows[i].find("a", class_="AnchorLink")
+        if not player: continue
+        position = name_rows[i].find("span", class_="font10")
+
+        stats_data = [td.get_text(strip=True) for td in stat_rows[i].select("td")]
+        # skipping players with stats missing/mismatching
+        if len(stats_data) != len(headers): continue
+
+        player_id = player.get("data-player-uid", "")
         players.append({
             "Name": player.get_text(strip=True),
-            "Pos": pos_span.get_text(strip=True) if pos_span else None,
-            "Player_ID": player["data-player-uid"].split(":")[-1],
-            "URL": player["href"],
+            "Pos": position.get_text(strip=True) if position else None,
+            "Player_ID": player_id.split(":")[-1] if player_id else None,
+            "URL": player.get("href") or None,
         })
+        player_stats.append(stats_data)
 
-    stat_rows = []
-    # -1 since the last row is the totals row (not players)
-    for row in stats_table.select("tbody tr")[:-1]:
-        cells = [td.get_text(strip=True) for td in row.select("td")]
-        stat_rows.append(cells)
-    
-    df = pd.concat([pd.DataFrame(players), pd.DataFrame(stat_rows, columns=headers)], axis=1)
+    df = pd.concat([pd.DataFrame(players), pd.DataFrame(player_stats, columns=headers)], axis=1)
     for col in headers:
-        df[col] = pd.to_numeric(df[col])
+        df[col] = pd.to_numeric(df[col], errors="coerce")
     return df
 
 
@@ -40,11 +43,15 @@ def scrape_players_stats(team_ids: list[int], year: int, session: requests.Sessi
     """Scrapes player game averages and season totals for the given team IDs and season year."""
     all_game_avgs = []
     all_season_totals = []
+    valid_team_ids = [tid for tid in team_ids if tid and tid > 0]
 
     try:
-        log.info("=== Scraping Players Stats for %s ===", year)
-        count = 0
-        for team_id in team_ids:
+        if not valid_team_ids:
+            log.warning("No valid team IDs provided for %s — skipping", year)
+            return pd.DataFrame(), pd.DataFrame()
+
+        log.info("=== Scraping Players Stats for %s (%d teams) ===", year, len(valid_team_ids))
+        for team_id in valid_team_ids:
             url = f"https://www.espn.com/mens-college-basketball/team/stats/_/id/{team_id}/season/{year}"
             try:
                 response = session.get(url, timeout=15)
@@ -76,16 +83,11 @@ def scrape_players_stats(team_ids: list[int], year: int, session: requests.Sessi
 
             game_avg_df.insert(0, "Year", year)
             game_avg_df.insert(1, "Team_ID", team_id)
-
             season_totals_df.insert(0, "Year", year)
             season_totals_df.insert(1, "Team_ID", team_id)
 
             all_game_avgs.append(game_avg_df)
             all_season_totals.append(season_totals_df)
-
-            count += 1
-            if count % 10 == 0:
-                log.info("=== Scraped Players Stats for %d teams for %s ===", count, year)
 
             time.sleep(1.5)
     finally:

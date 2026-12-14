@@ -49,7 +49,7 @@ def parse_table_pair(name_table, stats_table) -> pd.DataFrame:
     return df
 
 
-def get_players_stats(team_ids, year, session: requests.Session):
+def get_players_stats(team_ids: list[int], year: int, session: requests.Session):
     """Scrapes player game averages and season totals for the given team IDs and season year."""
     all_game_avgs = []
     all_season_totals = []
@@ -75,14 +75,7 @@ def get_players_stats(team_ids, year, session: requests.Session):
             all_game_avgs.append(game_avg_df)
             all_season_totals.append(season_totals_df)
 
-            print(f"\n=== {soup.title.get_text(strip=True)} ===")
-            print("--- Game Averages ---")
-            print(game_avg_df.to_string(index=False))
-
-            print("\n--- Season Totals ---")
-            print(season_totals_df.to_string(index=False))
-
-            time.sleep(1.5)  # Polite delay between requests
+            time.sleep(1.5)
     finally:
         session.close()
 

@@ -1,5 +1,5 @@
-import json
 import re
+import json
 import time
 import requests
 import pandas as pd
@@ -10,7 +10,7 @@ def get_march_madness_teams(session: requests.Session, years: list[int]) -> pd.D
 
     rows = []
     try:
-        for year in YEARS:
+        for year in years:
             url = f"https://www.espn.com/mens-college-basketball/bracket/_/season/{year}"
             response = session.get(url, timeout=15)
             response.raise_for_status()

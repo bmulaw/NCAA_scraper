@@ -1,0 +1,15 @@
+
+from pydantic import BaseModel, Field
+
+class MarchMadnessGames(BaseModel):
+    """What a GOOD brackets row is. Invalid rows are not saved."""
+    Year: int = Field(ge=2000, le=2100)
+    Game_ID: str = Field(min_length=1)
+    team1_id: str = Field(min_length=1)
+    team2_id: str = Field(min_length=1)
+    team1: str = Field(min_length=1)
+    team2: str = Field(min_length=1)
+    team1_seed: int = Field(ge=1, le=16)
+    team2_seed: int = Field(ge=1, le=16)
+    team1score: int | None = Field(default=None, ge=0)
+    team2score: int | None = Field(default=None, ge=0)

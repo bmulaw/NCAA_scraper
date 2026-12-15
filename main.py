@@ -2,7 +2,7 @@ import sys
 import requests
 import pandas as pd
 from db import save
-from models import MarchMadnessGames, PlayerGameAverage, PlayerSeasonTotal
+from models import MarchMadnessGames, PlayerGameAverage, PlayerSeasonTotal, Team
 from scrapers.players_stat import scrape_players_stats
 from scrapers.march_madness import scrape_march_madness_matches
 import logging
@@ -32,13 +32,20 @@ def create_session() -> requests.Session:
     return session
 
 
-def get_unique_team_ids(bracket_df: pd.DataFrame) -> pd.DataFrame:
-    """Extracts unique (Year, Team_ID) pairs from team1_id and team2_id.
-       So we have `df["Year"]` and `df["Team_ID"]` provided (unique Team_ID per Year)
-    """
-    t1 = bracket_df[["Year", "team1_id"]].rename(columns={"team1_id": "Team_ID"})
-    t2 = bracket_df[["Year", "team2_id"]].rename(columns={"team2_id": "Team_ID"})
-    return pd.concat([t1, t2], ignore_index=True).drop_duplicates().reset_index(drop=True)
+def get_unique_teams(bracket_df: pd.DataFrame) -> pd.DataFrame:
+    """Extracts unique (Year, Team_ID, Team_Name) rows from team1/team2 columns."""
+    t1 = bracket_df[["Year", "team1_id", "team1"]].rename(
+        columns={"team1_id": "Team_ID", "team1": "Team_Name"}
+    )
+    t2 = bracket_df[["Year", "team2_id", "team2"]].rename(
+        columns={"team2_id": "Team_ID", "team2": "Team_Name"}
+    )
+    return (
+        pd.concat([t1, t2], ignore_index=True)
+        .dropna(subset=["Year", "Team_ID", "Team_Name"])
+        .drop_duplicates(subset=["Year", "Team_ID"])
+        .reset_index(drop=True)
+    )
 
 
 def run(years) -> None:
@@ -58,9 +65,18 @@ def run(years) -> None:
         key_fields=["Year", "Game_ID"],
     )
 
+    unique_teams = get_unique_teams(bracket_df)
+    if not unique_teams.empty:
+        log.info("=== Saving Teams (%s) ===", years_str)
+        save(
+            unique_teams,
+            collection_name="teams",
+            model_class=Team,
+            key_fields=["Year", "Team_ID"],
+        )
+
     avg_dfs = []
     total_dfs = []
-    unique_teams = get_unique_team_ids(bracket_df)
 
     for year, group in unique_teams.groupby("Year"):
         team_ids = group["Team_ID"].tolist()

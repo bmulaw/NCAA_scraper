@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 load_dotenv()
 
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
-DB_NAME = os.getenv("DB_NAME", "march_madness")
+DB_NAME = os.getenv("DB_NAME", "prod_march_madness")
 _db = None
 
 log = logging.getLogger("march_madness_project")
